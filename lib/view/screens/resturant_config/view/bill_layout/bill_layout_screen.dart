@@ -65,6 +65,7 @@ class _BillLayoutScreenState extends State<BillLayoutScreen>
             onPressed: () {
               Navigator.pop(context);
               setState(() => _config = BillLayoutConfig.defaults());
+              _save();
             },
             child: Text('Reset', style: TextStyle(color: Colors.red)),
           ),
