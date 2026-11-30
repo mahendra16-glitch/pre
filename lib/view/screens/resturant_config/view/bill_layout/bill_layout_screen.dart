@@ -857,7 +857,7 @@ class _TestPrintSheet extends StatefulWidget {
 }
 
 class _TestPrintSheetState extends State<_TestPrintSheet> {
-  int? _printingIndex;
+  int? _printingId; // printer.id of the one currently printing
   bool _billMode = true; // true = Bill test, false = KOT test
 
   BillSectionConfig _sec(List<BillSectionConfig> list, String id) =>
@@ -1028,8 +1028,8 @@ class _TestPrintSheetState extends State<_TestPrintSheet> {
     return bytes;
   }
 
-  Future<void> _print(int index, RestaurantPrinterNew printer) async {
-    setState(() => _printingIndex = index);
+  Future<void> _print(RestaurantPrinterNew printer) async {
+    setState(() => _printingId = printer.id);
     try {
       final bytes = _billMode
           ? await _buildBillBytes(printer)
@@ -1067,7 +1067,7 @@ class _TestPrintSheetState extends State<_TestPrintSheet> {
     } catch (e) {
       showCustomSnackBar('Print error: $e', isError: true);
     } finally {
-      if (mounted) setState(() => _printingIndex = null);
+      if (mounted) setState(() => _printingId = null);
     }
   }
 
@@ -1099,32 +1099,51 @@ class _TestPrintSheetState extends State<_TestPrintSheet> {
             ),
           ),
           const Divider(height: 1),
-          ListView.separated(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            itemCount: widget.printers.length,
-            separatorBuilder: (_, __) => const Divider(height: 1, indent: 56),
-            itemBuilder: (_, i) {
-              final p = widget.printers[i];
-              final loading = _printingIndex == i;
-              return ListTile(
-                leading: Icon(Icons.print, color: ColorTheme.appColor),
-                title: Text(p.printerName ?? 'Printer ${i + 1}',
-                    style: montserratMedium.copyWith(fontSize: 14)),
-                subtitle: Text(
-                  '${p.areaName ?? ''} • ${p.printerPaperRoll ?? 80}mm',
-                  style: montserratRegular.copyWith(fontSize: 12, color: Colors.grey),
+          Builder(builder: (context) {
+            final filtered = widget.printers.where((p) {
+              final area = (p.areaName ?? '').toUpperCase();
+              return _billMode ? area == 'BILL' : area != 'BILL';
+            }).toList();
+            if (filtered.isEmpty) {
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 24),
+                child: Center(
+                  child: Text(
+                    _billMode
+                        ? 'No Bill printer configured'
+                        : 'No KOT printer configured',
+                    style: montserratRegular.copyWith(fontSize: 13, color: Colors.grey),
+                  ),
                 ),
-                trailing: loading
-                    ? const SizedBox(
-                        width: 20, height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : Icon(Icons.chevron_right, color: Colors.grey),
-                onTap: loading ? null : () => _print(i, p),
               );
-            },
-          ),
+            }
+            return ListView.separated(
+              shrinkWrap: true,
+              physics: const NeverScrollableScrollPhysics(),
+              itemCount: filtered.length,
+              separatorBuilder: (_, __) => const Divider(height: 1, indent: 56),
+              itemBuilder: (_, i) {
+                final p = filtered[i];
+                final loading = _printingId == p.id;
+                return ListTile(
+                  leading: Icon(Icons.print, color: ColorTheme.appColor),
+                  title: Text(p.printerName ?? 'Printer ${i + 1}',
+                      style: montserratMedium.copyWith(fontSize: 14)),
+                  subtitle: Text(
+                    '${p.areaName ?? ''} • ${p.printerPaperRoll ?? 80}mm',
+                    style: montserratRegular.copyWith(fontSize: 12, color: Colors.grey),
+                  ),
+                  trailing: loading
+                      ? const SizedBox(
+                          width: 20, height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(Icons.chevron_right, color: Colors.grey),
+                  onTap: loading ? null : () => _print(p),
+                );
+              },
+            );
+          }),
           const SizedBox(height: 8),
         ],
       ),
