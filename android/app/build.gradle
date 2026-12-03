@@ -22,22 +22,26 @@ def keystorePropertiesFile = rootProject.file('key.properties')
 if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(new FileInputStream(keystorePropertiesFile))
 } else {
-    // FALLBACK: LOAD FROM local.properties
-    keystoreProperties['storeFile'] = localProperties.getProperty('storeFile')
-    keystoreProperties['storePassword'] = localProperties.getProperty('storePassword')
-    keystoreProperties['keyAlias'] = localProperties.getProperty('keyAlias')
-    keystoreProperties['keyPassword'] = localProperties.getProperty('keyPassword')
+    // FALLBACK: LOAD FROM local.properties (Properties/Hashtable rejects null values)
+    def sf = localProperties.getProperty('storeFile')
+    def sp = localProperties.getProperty('storePassword')
+    def ka = localProperties.getProperty('keyAlias')
+    def kp = localProperties.getProperty('keyPassword')
+    if (sf != null) keystoreProperties['storeFile'] = sf
+    if (sp != null) keystoreProperties['storePassword'] = sp
+    if (ka != null) keystoreProperties['keyAlias'] = ka
+    if (kp != null) keystoreProperties['keyPassword'] = kp
 }
 
 android {
     namespace "com.mygenie.online"
 
     compileSdkVersion 36     // REQUIRED for androidx.lifecycle:2.7.x
-    ndkVersion "26.1.10909125"   // REQUIRED for 16kb pages
+    ndkVersion "28.2.13676358"   // REQUIRED for 16kb pages
 
     defaultConfig {
         applicationId "com.mygenie.online"
-        minSdkVersion 23
+        minSdkVersion flutter.minSdkVersion
         targetSdkVersion 36
         versionCode 98
         versionName '10.17.0'
@@ -46,7 +50,8 @@ android {
 
     signingConfigs {
         release {
-            storeFile file(keystoreProperties['storeFile'])
+            def sf = keystoreProperties['storeFile']
+            storeFile sf != null ? file(sf) : null
             storePassword keystoreProperties['storePassword']
             keyAlias keystoreProperties['keyAlias']
             keyPassword keystoreProperties['keyPassword']
@@ -55,7 +60,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            signingConfig keystoreProperties['storeFile'] != null ? signingConfigs.release : signingConfigs.debug
             minifyEnabled false
             shrinkResources false
         }

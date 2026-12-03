@@ -1100,7 +1100,7 @@ class CategoryWiseOrderList extends StatelessWidget {
                                                                           ignoreSafeArea:
                                                                               false);
                                                                     },
-                                                                    child: Icon(
+                                                                    child: FaIcon(
                                                                         FontAwesomeIcons
                                                                             .whatsapp,
                                                                         color: Colors

@@ -112,7 +112,7 @@ class TcpPrinterStatusChecker {
       );
 
       // Send all four DLE EOT queries in a single burst.
-      socket.addAll([
+      socket.add([
         ..._cmdPrinterStatus,
         ..._cmdOfflineStatus,
         ..._cmdErrorStatus,
