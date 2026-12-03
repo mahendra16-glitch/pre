@@ -10,6 +10,7 @@ import 'package:mygenie_restaurant/helper/colors.dart';
 import 'package:mygenie_restaurant/helper/local_print_config_service.dart';
 import 'package:mygenie_restaurant/helper/wifi_printer/ios_print_transport.dart';
 import 'package:mygenie_restaurant/helper/wifi_printer/network_printer_target.dart';
+import 'package:mygenie_restaurant/helper/wifi_printer/tcp_printer_status.dart';
 import 'package:mygenie_restaurant/util/styles.dart';
 import 'package:mygenie_restaurant/view/base/custom_snackbar.dart';
 
@@ -1031,6 +1032,19 @@ class _TestPrintSheetState extends State<_TestPrintSheet> {
   Future<void> _print(RestaurantPrinterNew printer) async {
     setState(() => _printingId = printer.id);
     try {
+      // WiFi printers: query DLE EOT status before printing so the user gets
+      // a clear error (paper out, cover open, offline) instead of a timeout.
+      final wifiIp = printer.wifiPrinterIp ?? '';
+      if (wifiIp.isNotEmpty) {
+        final status = await TcpPrinterStatusChecker.checkAddress(wifiIp);
+        if (!status.isReady) {
+          final msg = status.statusMessage ??
+              (status.reachable ? 'Printer is not ready' : 'Printer not reachable');
+          showCustomSnackBar(msg, isError: true);
+          return;
+        }
+      }
+
       final bytes = _billMode
           ? await _buildBillBytes(printer)
           : await _buildKotBytes(printer);
