@@ -6,7 +6,7 @@ buildscript {
     }
     dependencies {
        
-            classpath 'com.android.tools.build:gradle:8.13.1' // latest stable AGP
+            classpath 'com.android.tools.build:gradle:8.13.1'
 
         classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
     }
@@ -15,7 +15,6 @@ buildscript {
 allprojects {
     repositories {
         google()
-        jcenter()
         mavenCentral()
     }
 
@@ -56,6 +55,18 @@ subprojects {
 }
 subprojects {
     project.evaluationDependsOn(':app')
+}
+
+// Android Lint UAST crashes on JDK 17 + AGP 8.13.1; disable all lint/annotation workers
+allprojects {
+    tasks.configureEach { task ->
+        if (task.name.contains('extractAnnotations') ||
+            task.name.contains('lintVital') ||
+            task.name.startsWith('lintAnalyze') ||
+            task.name == 'lintRelease') {
+            task.enabled = false
+        }
+    }
 }
 
 tasks.register("clean", Delete) {
