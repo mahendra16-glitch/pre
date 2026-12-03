@@ -10,6 +10,7 @@ import 'package:mygenie_restaurant/helper/colors.dart';
 import 'package:mygenie_restaurant/helper/local_print_config_service.dart';
 import 'package:mygenie_restaurant/helper/wifi_printer/ios_print_transport.dart';
 import 'package:mygenie_restaurant/helper/wifi_printer/network_printer_target.dart';
+import 'package:mygenie_restaurant/helper/print_feedback_service.dart';
 import 'package:mygenie_restaurant/helper/wifi_printer/tcp_printer_status.dart';
 import 'package:mygenie_restaurant/util/styles.dart';
 import 'package:mygenie_restaurant/view/base/custom_snackbar.dart';
@@ -1031,6 +1032,8 @@ class _TestPrintSheetState extends State<_TestPrintSheet> {
 
   Future<void> _print(RestaurantPrinterNew printer) async {
     setState(() => _printingId = printer.id);
+    final jobType = _billMode ? 'Bill' : 'KOT';
+    final fb = PrintFeedbackService.instance;
     try {
       // WiFi printers: query DLE EOT status before printing so the user gets
       // a clear error (paper out, cover open, offline) instead of a timeout.
@@ -1038,9 +1041,10 @@ class _TestPrintSheetState extends State<_TestPrintSheet> {
       if (wifiIp.isNotEmpty) {
         final status = await TcpPrinterStatusChecker.checkAddress(wifiIp);
         if (!status.isReady) {
-          final msg = status.statusMessage ??
+          final reason = status.statusMessage ??
               (status.reachable ? 'Printer is not ready' : 'Printer not reachable');
-          showCustomSnackBar(msg, isError: true);
+          await fb.notifyFailure(jobType,
+              reason: reason, onRetry: () => _print(printer));
           return;
         }
       }
@@ -1057,12 +1061,14 @@ class _TestPrintSheetState extends State<_TestPrintSheet> {
           await IosPrintTransport.writeBytes(bytes);
           await Future.delayed(const Duration(seconds: 2));
           await IosPrintTransport.disconnect;
-          showCustomSnackBar('Test print sent', isError: false);
+          await fb.notifySuccess(jobType);
         } else {
-          showCustomSnackBar('Could not connect to printer', isError: true);
+          await fb.notifyFailure(jobType,
+              reason: 'Could not connect to printer',
+              onRetry: () => _print(printer));
         }
       } else {
-        // Android — Bluetooth
+        // Android — Bluetooth / USB
         final mgr = PrinterManager.instance;
         await mgr.connect(
           type: PrinterType.bluetooth,
@@ -1076,10 +1082,11 @@ class _TestPrintSheetState extends State<_TestPrintSheet> {
         await mgr.send(type: PrinterType.bluetooth, bytes: bytes);
         await Future.delayed(const Duration(seconds: 2));
         await PrinterManager.instance.disconnect(type: PrinterType.bluetooth);
-        showCustomSnackBar('Test print sent', isError: false);
+        await fb.notifySuccess(jobType);
       }
     } catch (e) {
-      showCustomSnackBar('Print error: $e', isError: true);
+      await fb.notifyFailure(jobType,
+          reason: e.toString(), onRetry: () => _print(printer));
     } finally {
       if (mounted) setState(() => _printingId = null);
     }
